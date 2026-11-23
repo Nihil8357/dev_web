@@ -235,6 +235,13 @@
   .end-line{margin-top:22px;font-family:"Pinyon Script";font-size:2.6rem;color:var(--maroon);line-height:1.1}
   .end-fam{margin-top:6px;font-family:"Cinzel";font-weight:700;font-size:.95rem;letter-spacing:.28em;color:var(--espresso)}
 
+  #scrollCue{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:35;display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:9px 18px 6px;border-radius:30px;background:rgba(255,250,242,.94);border:1px solid var(--gold);box-shadow:0 8px 22px -8px rgba(63,13,25,.45);
+    color:var(--maroon);font-family:"Cinzel";font-weight:700;font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;pointer-events:none;
+    opacity:0;transform:translate3d(-50%,16px,0);transition:opacity .6s ease,transform .8s var(--ease)}
+  #scrollCue.show{opacity:1;transform:translate3d(-50%,0,0)}
+  #scrollCue svg{width:22px;height:22px;animation:cue 1.6s ease-in-out infinite}
+  @keyframes cue{0%,100%{transform:translate3d(0,-2px,0)}50%{transform:translate3d(0,4px,0)}}
   #musicBtn{position:fixed;right:max(16px,calc(50% - 240px + 16px));bottom:18px;z-index:40;width:44px;height:44px;border-radius:50%;border:1px solid var(--gold);
     background:rgba(255,253,249,.92);color:var(--maroon);display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(92,21,38,.22)}
   #musicBtn.show{display:flex}
@@ -249,6 +256,7 @@
 </head>
 <body class="locked">
 <div id="progress"></div>
+<div id="scrollCue" aria-hidden="true"><span>Scroll down</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8l6 6 6-6"/><path d="M6 13l6 6 6-6" opacity=".45"/></svg></div>
 <div id="petals"></div>
 
 <!-- ============ INTRO ============ -->
@@ -334,14 +342,13 @@
           </div>
         </div>
       </div>
-      <div class="scroll-cue" data-a="up" style="--d:2.6s"><div class="mouse"></div>SCROLL</div>
     </div>
   </section>
 
   <!-- ============ INVITATION ============ -->
   <section class="invite">
     <div class="eyebrow" data-a="up">With the blessings of our elders</div>
-    <p class="blessing split words" data-a="" style="opacity:1;--d:.2s" data-words="we warmly invite you and your family to grace the engagement ceremony of"></p>
+    <p class="blessing split words" data-a="" style="opacity:1;--d:.2s" data-words="We warmly invite you and your family to grace the engagement ceremony of"></p>
 
     <div class="person" data-a="left">
       <div class="nm">Dhruvee</div>
@@ -487,11 +494,38 @@
     setTimeout(()=>{ op.classList.remove('press'); op.classList.add('open'); page.classList.add('go'); }, 120*k);
     setTimeout(()=>{ startReveals(); }, 1100*k);
     setTimeout(()=>{ op.classList.add('fade'); op.style.pointerEvents='none'; document.body.classList.remove('locked'); startPetals(); }, 2900*k);
-    setTimeout(()=>{ op.classList.add('gone'); page.classList.remove('pre','go'); }, 3900*k);
+    setTimeout(()=>{ op.classList.add('gone'); page.classList.remove('pre','go'); cue.classList.add('show'); }, 3900*k);
+    setTimeout(()=>{ startAuto(); }, 6500*k);
   }
   op.addEventListener('click',openInvite);
   op.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openInvite(); }});
   musicBtn.addEventListener('click',()=>{ try{ audio.paused?audio.play().catch(()=>{}):audio.pause(); }catch(e){} });
+
+  /* ---------- scroll cue + gentle auto-scroll ---------- */
+  const cue=document.getElementById('scrollCue');
+  const SPEED=48;                 // pixels per second
+  let auto=false, pos=0, last=0, idle=null;
+  const maxY=()=>document.documentElement.scrollHeight-innerHeight;
+  function startAuto(){
+    if(reduce||auto||window.scrollY>=maxY()-4) return;
+    auto=true; pos=window.scrollY; last=performance.now(); requestAnimationFrame(step);
+  }
+  function step(t){
+    if(!auto) return;
+    const dt=Math.min(64,t-last); last=t;
+    pos+=SPEED*dt/1000;
+    const m=maxY();
+    if(pos>=m){ window.scrollTo(0,m); auto=false; return; }
+    window.scrollTo(0,pos);
+    requestAnimationFrame(step);
+  }
+  function userTook(){
+    if(!started) return;
+    auto=false; clearTimeout(idle);
+    idle=setTimeout(startAuto,7000);      // resume after 7 s of no touching
+  }
+  ['touchstart','wheel','mousedown','keydown'].forEach(ev=>addEventListener(ev,userTook,{passive:true}));
+  addEventListener('scroll',()=>{ if(window.scrollY>60) cue.classList.remove('show'); },{passive:true});
 
   /* ---------- reveal on scroll ---------- */
   const targets=[...document.querySelectorAll('[data-a]')];
